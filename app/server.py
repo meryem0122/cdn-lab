@@ -15,6 +15,7 @@ En-têtes de réponse utiles pour les tests et l'oral :
   X-Cache  : LOCAL | HIT | MISS | FALLBACK
   X-Source : local | cache | origin | peer:<url> | fallback | none
 """
+import http.client
 import json
 import mimetypes
 import os
@@ -40,7 +41,7 @@ DEFAULT_IMAGE = "default.png"
 def read_phase():
     try:
         with open(os.path.join(CONFIG_DIR, "phase")) as f:
-            return max(0, min(3, int(f.read().strip())))
+            return max(0, min(4, int(f.read().strip())))
     except (OSError, ValueError):
         return 0
 
@@ -93,10 +94,30 @@ def save_cache(rel, body):
 
 
 # ------------------------------------------------------------------ réseau
-def http_get(base_url, rel, internal):
+def http_get(base_url, rel, internal, source_ip=None):
     """Retourne (status, body). status = None si la source est injoignable."""
     url = base_url.rstrip("/") + "/" + urllib.parse.quote(rel)
     headers = {"X-CDN-Internal": "1"} if internal else {}
+
+    if source_ip is not None:
+        parsed = urllib.parse.urlsplit(url)
+
+        conn = http.client.HTTPConnection(
+            parsed.hostname,
+            parsed.port or 80,
+            timeout=FETCH_TIMEOUT,
+            source_address=(source_ip, 0)
+        )
+
+        try:
+            conn.request("GET", parsed.path, headers=headers)
+            resp = conn.getresponse()
+            return resp.status, resp.read()
+        except Exception:
+            return None, b""
+        finally:
+            conn.close()
+
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
@@ -105,8 +126,6 @@ def http_get(base_url, rel, internal):
         return err.code, b""
     except Exception:
         return None, b""
-
-
 def candidate_sources(cfg, rel, phase):
     """Phase 2 : origin seulement. Phase 3 : stratégie (table de routes, sinon voisins puis origin)."""
     origin = cfg.get("origin")
@@ -203,10 +222,29 @@ class Handler(BaseHTTPRequestHandler):
         # 4. phases 2 et 3 : aller chercher ailleurs
         origin_failed = False
         for label, base_url in candidate_sources(cfg, rel, phase):
-            status, body = http_get(base_url, rel, internal=label.startswith("peer:"))
+            source_ip = None
+
+            if phase >= 4:
+                source_ip = cfg.get("source_ips", {}).get(base_url)
+
+                if not source_ip or source_ip == cfg.get("public_ip"):
+                    print(
+                        f"[{NODE}] Invalid backend source IP for {base_url}",
+                        flush=True
+                    )
+                    continue
+
+            status, body = http_get(
+                base_url,
+                rel,
+                internal=label.startswith("peer:"),
+                source_ip=source_ip
+            )
+
             if status == 200:
                 save_cache(rel, body)
                 return self.send_bytes(200, body, guess_type(rel), "MISS", label)
+
             if status is None and label == "origin":
                 origin_failed = True
 

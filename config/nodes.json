@@ -4,16 +4,26 @@
   },
   "edge1": {
     "role": "edge",
+    "public_ip": "10.0.1.2",
     "origin": "http://10.0.11.1",
     "peers": ["http://10.0.100.2"],
+    "source_ips": {
+      "http://10.0.11.1": "10.0.11.2",
+      "http://10.0.100.2": "10.0.100.1"
+    },
     "routes": {
       "/video/": "origin"
     }
   },
   "edge2": {
     "role": "edge",
+    "public_ip": "10.0.2.2",
     "origin": "http://10.0.12.1",
     "peers": ["http://10.0.100.1"],
+    "source_ips": {
+      "http://10.0.12.1": "10.0.12.2",
+      "http://10.0.100.1": "10.0.100.2"
+    },
     "routes": {}
   }
 }

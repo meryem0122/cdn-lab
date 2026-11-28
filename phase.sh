@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Change de phase SANS redéployer : le serveur relit config/phase à chaque requête.
-# Usage : ./phase.sh 0|1|2|3
+# Usage : ./phase.sh 0|1|2|3|4
 set -eu
 cd "$(dirname "$0")"
 
@@ -9,7 +9,8 @@ case "${1:-}" in
   1) desc="fichier absent -> image par défaut" ;;
   2) desc="cache : miss -> origin -> mise en cache, puis hit" ;;
   3) desc="plusieurs edges : cache, puis voisins, puis origin" ;;
-  *) echo "Usage : ./phase.sh 0|1|2|3" >&2; exit 1 ;;
+  4) desc="séparation des interfaces client et backend" ;;
+  *) echo "Usage : ./phase.sh 0|1|2|3|4" >&2; exit 1 ;;
 esac
 
 printf '%s\n' "$1" > config/phase

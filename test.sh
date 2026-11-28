@@ -91,7 +91,7 @@ case "$PHASE" in
     check "sous-dossier mis en cache"             "http://$E1/video/intro.txt"    200 MISS origin
     check "sous-dossier : hit"                    "http://$E1/video/intro.txt"    200 HIT cache
     ;;
-  3)
+  3|4)
     base=$(origin_hits /cat.jpg)
     check "edge2 : miss, personne -> origin"      "http://$E2/cat.jpg"            200 MISS origin
     check "edge1 : miss, edge2 l'a -> voisin"     "http://$E1/cat.jpg"            200 MISS peer
@@ -101,6 +101,22 @@ case "$PHASE" in
     check "edge2 : edge1 a la vidéo -> voisin"    "http://$E2/video/intro.txt"    200 MISS peer
     check "absent partout -> image par défaut"    "http://$E1/nope.txt"           200 FALLBACK fallback
     check "fichier local edge2 -> 200"            "http://$E2/hello.txt"          200 LOCAL local
+    if [ "$PHASE" = "4" ]; then
+      echo
+      echo "Vérification des interfaces réseau"
+
+      expect_count "edge1 -> origin : eth2" "eth2" \
+        "$(docker exec "${LAB}-edge1" ip route get 10.0.11.1 | awk '{print $3}')"
+
+      expect_count "edge1 -> edge2 : eth3" "eth3" \
+        "$(docker exec "${LAB}-edge1" ip route get 10.0.100.2 | awk '{print $3}')"
+
+      expect_count "edge2 -> origin : eth2" "eth2" \
+        "$(docker exec "${LAB}-edge2" ip route get 10.0.12.1 | awk '{print $3}')"
+
+      expect_count "edge2 -> edge1 : eth3" "eth3" \
+        "$(docker exec "${LAB}-edge2" ip route get 10.0.100.1 | awk '{print $3}')"
+    fi
     ;;
   *)
     echo "Phase inconnue : $PHASE"; exit 1 ;;

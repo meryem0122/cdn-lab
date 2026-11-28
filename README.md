@@ -1,4 +1,4 @@
-# Mini CDN sur Containerlab (phases 0 à 3)
+# Mini CDN sur Containerlab (phases 0 à 4)
 
 Un CDN rapproche les contenus des utilisateurs : des serveurs **edge** gardent des copies en **cache**, et l'**origin** (qui possède les fichiers originaux) n'est contacté que si nécessaire. Containerlab fournit seulement le réseau et les conteneurs. **Toute l'intelligence du CDN est dans `app/server.py`.**
 
@@ -65,7 +65,7 @@ sudo containerlab deploy -t topo.clab.yml
 ./phase.sh 0 && ./test.sh              # 5 vérifications réussies = tout fonctionne
 ```
 
-Ensuite, enchaîne les phases 1, 2 et 3 (voir la section suivante). Le projet ne dépend de rien d'autre : les images de test sont dans le dépôt et les conteneurs sont téléchargés automatiquement.
+Ensuite, enchaîne les phases 1, 2, 3 et 4 (voir la section suivante). Le projet ne dépend de rien d'autre : les images de test sont dans le dépôt et les conteneurs sont téléchargés automatiquement.
 
 ### Publier le projet (pour celui qui le partage)
 
@@ -93,6 +93,7 @@ sudo containerlab deploy -t topo.clab.yml
 ./phase.sh 1 && ./test.sh
 ./phase.sh 2 && ./test.sh
 ./phase.sh 3 && ./test.sh
+./phase.sh 4 && ./test.sh
 
 # 3. voir ce que fait chaque serveur
 docker logs clab-cdn-edge1
@@ -153,6 +154,57 @@ Ordre : fichiers locaux, cache, puis **stratégie** pour choisir la source.
 
 Note : tous les nœuds ont aussi une interface de management Docker (`eth0`, 172.20.20.0/24) créée par Containerlab. Elle sert à Docker, pas au CDN : les tests utilisent uniquement les IP du plan ci-dessus.
 
-## Phase 4 (suite)
+## Phase 4 : séparation des interfaces réseau
 
-Chaque edge a déjà une interface côté clients (`eth1`) et des interfaces internes (`eth2`, `eth3`). Pour la phase 4, il restera à lier l'écoute publique à l'IP de `eth1` seulement, à réserver les interfaces internes aux échanges CDN, puis à travailler l'IP publique commune (Anycast).
+L'objectif est de séparer le trafic des utilisateurs
+du trafic interne de récupération des contenus.
+
+Chaque edge dispose de trois interfaces :
+
+- eth1 : réception des requêtes des clients.
+- eth2 : récupération des contenus depuis l'origin.
+- eth3 : échange de contenus entre les edges.
+
+### Implémentation
+
+Le fichier `config/nodes.json` définit l'adresse IP
+publique de chaque edge ainsi que les adresses IP
+sources utilisées pour joindre les serveurs internes.
+
+En phase 4, les connexions HTTP sortantes sont
+établies avec `http.client.HTTPConnection` en utilisant
+le paramètre `source_address`.
+
+Cette configuration permet de sélectionner
+explicitement l'adresse IP source de la connexion TCP.
+
+Les stratégies de récupération et de mise en cache
+de la phase 3 sont conservées.
+
+### Validation
+
+Pour activer et tester la phase 4 :
+
+    ./phase.sh 4
+    ./test.sh
+
+Les tests vérifient les fonctionnalités du CDN
+ainsi que les interfaces utilisées pour joindre
+l'origin et les edges voisins.
+
+Les journaux HTTP confirment également les adresses
+IP sources des requêtes internes.
+
+### Résultats des tests
+
+| Phase | Tests réussis | Échecs |
+|---|---:|---:|
+| 0 - Mickey | 5 | 0 |
+| 1 - Minnie | 3 | 0 |
+| 2 - Donald | 7 | 0 |
+| 3 - Pluto | 8 | 0 |
+| 4 - Huey, Dewey, Louie | 12 | 0 |
+| Total | 35 | 0 |
+
+Cette séparation des interfaces prépare
+l'architecture à une future utilisation d'Anycast.
