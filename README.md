@@ -133,7 +133,7 @@ Ordre : fichiers locaux, cache, puis **stratégie** pour choisir la source.
 - **Pas de boucle** : quand un edge interroge son voisin, il envoie `X-CDN-Internal: 1`. Le voisin ne répond alors qu'avec ses fichiers et son cache, sans interroger personne d'autre et sans image par défaut. Sans cette règle, `edge1` et `edge2` pourraient se renvoyer la même demande indéfiniment.
 - Le voisin est interrogé même s'il n'a pas le fichier : c'est un aller-retour de plus quand le fichier est nulle part (compromis simple, à citer à l'oral).
 
-## Réponse type à l'oral
+## Cas d'utilisation
 
 « Quand un client demande `/cat.jpg` à edge1, l'edge cherche d'abord dans ses fichiers locaux, puis dans son cache. En cas de miss, il applique sa stratégie : il demande à edge2 (requête interne, sans récursion), puis à l'origin. Il enregistre la réponse dans son cache avant de répondre. La requête suivante est un hit et ne génère aucun trafic interne. »
 
